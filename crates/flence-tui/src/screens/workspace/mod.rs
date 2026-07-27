@@ -2018,10 +2018,17 @@ mod tests {
         workspace.handle(key(KeyCode::Char('c')), &mut service);
         workspace.handle(key(KeyCode::Char('y')), &mut service);
         assert!(workspace.modals.is_empty());
-        assert!(matches!(
-            workspace.jobs[0].state,
-            JobState::Cancelling | JobState::Cancelled
-        ));
+        // The analyzer can finish before the confirmed cancel reaches it, so a
+        // completed job is legitimate. Staying queued or running would not be:
+        // that would mean confirming the modal did nothing.
+        assert!(
+            matches!(
+                workspace.jobs[0].state,
+                JobState::Cancelling | JobState::Cancelled | JobState::Completed
+            ),
+            "unexpected state after confirming cancel: {:?}",
+            workspace.jobs[0].state
+        );
         drop(service);
         fs::remove_dir_all(root).unwrap();
     }

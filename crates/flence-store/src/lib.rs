@@ -10,7 +10,7 @@ use flence_model::{
     AnalysisJob, Architecture, Artifact, ArtifactId, ArtifactKind, BinaryFormat, ContentDigest,
     Endianness, JobId, JobPriority, JobState, Progress, ProjectId, Timestamp, ValidationError,
 };
-use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use sha2::{Digest as _, Sha256};
 use uuid::Uuid;
 
@@ -257,7 +257,7 @@ impl ProjectStore {
         }
 
         let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
+        let transaction = begin_write(&mut connection)?;
         insert_artifact(&transaction, &artifact)?;
         transaction.commit()?;
         Ok(artifact)
@@ -372,7 +372,7 @@ impl ProjectStore {
             return Err(error);
         }
         let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
+        let transaction = begin_write(&mut connection)?;
         insert_artifact(&transaction, &artifact)?;
         transaction.commit()?;
         Ok(artifact)
@@ -436,7 +436,7 @@ impl ProjectStore {
             return Err(StoreError::NotFound(job.artifact_id.to_string()));
         }
         let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
+        let transaction = begin_write(&mut connection)?;
         transaction.execute(
             "INSERT INTO jobs (id, project_id, artifact_id, analyzer, analyzer_version, config_digest, priority, state, progress, attempt, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, 0, ?9)",
             params![job.id.as_str(), job.project_id.as_str(), job.artifact_id.as_str(), job.analyzer,
@@ -486,7 +486,7 @@ impl ProjectStore {
 
     pub fn claim_next_job(&self) -> Result<Option<AnalysisJob>, StoreError> {
         let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
+        let transaction = begin_write(&mut connection)?;
         let id = transaction.query_row(
             "SELECT id FROM jobs WHERE state = 'queued' ORDER BY priority DESC, rowid ASC LIMIT 1",
             [], |row| row.get::<_, String>(0),
@@ -519,7 +519,7 @@ impl ProjectStore {
         progress: Progress,
     ) -> Result<AnalysisJob, StoreError> {
         let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
+        let transaction = begin_write(&mut connection)?;
         let current = job_in_transaction(&transaction, id)?
             .ok_or_else(|| StoreError::NotFound(id.to_string()))?;
         if current.state != JobState::Running {
@@ -569,7 +569,7 @@ impl ProjectStore {
             });
         }
         let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
+        let transaction = begin_write(&mut connection)?;
         let current = job_in_transaction(&transaction, id)?
             .ok_or_else(|| StoreError::NotFound(id.to_string()))?;
         if !current.state.can_transition_to(JobState::Completed) {
@@ -617,7 +617,7 @@ impl ProjectStore {
         message: &str,
     ) -> Result<AnalysisJob, StoreError> {
         let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
+        let transaction = begin_write(&mut connection)?;
         let current = job_in_transaction(&transaction, id)?
             .ok_or_else(|| StoreError::NotFound(id.to_string()))?;
         if current.state.is_terminal() {
@@ -648,7 +648,7 @@ impl ProjectStore {
 
     pub fn cancel_job(&self, id: &JobId) -> Result<AnalysisJob, StoreError> {
         let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
+        let transaction = begin_write(&mut connection)?;
         let current = job_in_transaction(&transaction, id)?
             .ok_or_else(|| StoreError::NotFound(id.to_string()))?;
         let next = match current.state {
@@ -672,7 +672,7 @@ impl ProjectStore {
     /// Completes cooperative cancellation after the scheduler has stopped the worker.
     pub fn finish_cancellation(&self, id: &JobId) -> Result<AnalysisJob, StoreError> {
         let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
+        let transaction = begin_write(&mut connection)?;
         let current = job_in_transaction(&transaction, id)?
             .ok_or_else(|| StoreError::NotFound(id.to_string()))?;
         if current.state == JobState::Cancelled {
@@ -703,7 +703,7 @@ impl ProjectStore {
 
     pub fn record_diagnostic(&self, id: &JobId, message: &str) -> Result<(), StoreError> {
         let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
+        let transaction = begin_write(&mut connection)?;
         let current = job_in_transaction(&transaction, id)?
             .ok_or_else(|| StoreError::NotFound(id.to_string()))?;
         append_event(
@@ -928,8 +928,22 @@ fn open_connection(path: &Path) -> Result<Connection, StoreError> {
     Ok(connection)
 }
 
+/// Begins a transaction that will write.
+///
+/// Every writing path here reads a row before updating it. A DEFERRED
+/// transaction would take a read snapshot first, and SQLite fails the later
+/// upgrade with SQLITE_BUSY_SNAPSHOT if another connection committed in the
+/// meantime — a busy timeout cannot help, because waiting on a snapshot
+/// conflict could deadlock. IMMEDIATE takes the write lock before the read, so
+/// concurrent writers queue instead of failing. The service and the worker
+/// processes it spawns share one database, so this is the normal case, not an
+/// edge case.
+fn begin_write(connection: &mut Connection) -> Result<Transaction<'_>, StoreError> {
+    Ok(connection.transaction_with_behavior(TransactionBehavior::Immediate)?)
+}
+
 fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
-    let transaction = connection.transaction()?;
+    let transaction = begin_write(connection)?;
     transaction.execute_batch("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);")?;
     let current = transaction.query_row(
         "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
@@ -1489,6 +1503,77 @@ mod tests {
         let recovered = reopened.get_job(&job.id).unwrap().unwrap();
         assert_eq!(recovered.state, JobState::Failed);
         assert_eq!(recovered.error_code.as_deref(), Some("interrupted"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    fn seeded_job(store: &ProjectStore, root: &Path, id: &str) -> AnalysisJob {
+        let source = root.join(format!("{id}.bin"));
+        fs::write(&source, b"bytes").unwrap();
+        let artifact = store
+            .import_artifact(&source, None, ImportOptions::default())
+            .unwrap();
+        let digest = ContentDigest::new(format!("sha256:{}", "0".repeat(64))).unwrap();
+        let job = AnalysisJob::new(
+            JobId::new(id).unwrap(),
+            store.metadata.id.clone(),
+            artifact.id.clone(),
+            "inspect-header",
+            "1",
+            digest,
+            JobPriority::Interactive,
+        )
+        .unwrap();
+        store.enqueue_job(&job).unwrap();
+        job
+    }
+
+    /// Writes must survive another connection committing concurrently.
+    ///
+    /// The service and the worker processes it spawns hold separate connections
+    /// to one project database, and every writing path here reads a row before
+    /// updating it. Under a DEFERRED transaction that sequence takes a read
+    /// snapshot first, and SQLite fails the later upgrade with
+    /// SQLITE_BUSY_SNAPSHOT ("database is locked") if anyone committed in
+    /// between. A busy timeout does not help: SQLite will not wait on a
+    /// snapshot conflict. `begin_write` therefore begins IMMEDIATE, which makes
+    /// competing writers queue rather than fail.
+    #[test]
+    fn writes_survive_a_concurrent_writer_on_another_connection() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::thread;
+
+        let (root, store) = create_store("write-contention");
+        let job = seeded_job(&store, &root, "job-contended");
+
+        let other = ProjectStore::open(&root).unwrap();
+        let other_job = job.id.clone();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_signal = Arc::clone(&stop);
+        // Stands in for the worker process writing progress and events.
+        let competing = thread::spawn(move || {
+            while !stop_signal.load(Ordering::Relaxed) {
+                other.record_diagnostic(&other_job, "worker noise").unwrap();
+            }
+        });
+
+        let mut result = Ok(());
+        for _ in 0..100 {
+            if let Err(error) = store.record_diagnostic(&job.id, "service noise") {
+                result = Err(error);
+                break;
+            }
+        }
+        stop.store(true, Ordering::Relaxed);
+        competing.join().unwrap();
+        result.unwrap();
+
+        // The read-modify-write path still reaches a correct final state.
+        assert_eq!(
+            store.cancel_job(&job.id).unwrap().state,
+            JobState::Cancelled
+        );
+        drop(store);
         fs::remove_dir_all(root).unwrap();
     }
 }

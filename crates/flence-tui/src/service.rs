@@ -259,6 +259,12 @@ mod tests {
             PathBuf::from("C:\\work\\sample-project")
         );
         assert_eq!(normalized_input_path("'/tmp/x'"), PathBuf::from("/tmp/x"));
+
+        // Quote trimming above is textual, but project_name splits on the
+        // platform's separators: "C:\work\x" is a single filename on Unix.
+        let nested = PathBuf::from("work").join("sample-project");
+        assert_eq!(project_name(&nested).unwrap(), "sample-project");
+        #[cfg(windows)]
         assert_eq!(
             project_name(&PathBuf::from("C:\\work\\sample-project")).unwrap(),
             "sample-project"
@@ -335,11 +341,21 @@ mod tests {
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].analyzer, "metadata-dump");
 
+        // metadata-dump on a few bytes can finish before the cancel lands, so a
+        // completed job is a legitimate outcome here. What must not happen is
+        // the job staying queued or running, which would mean cancel did
+        // nothing.
         let cancelled = client.cancel(job_ids[0].clone()).unwrap();
-        assert!(matches!(
-            cancelled.state,
-            flence_protocol::JobState::Cancelling | flence_protocol::JobState::Cancelled
-        ));
+        assert!(
+            matches!(
+                cancelled.state,
+                flence_protocol::JobState::Cancelling
+                    | flence_protocol::JobState::Cancelled
+                    | flence_protocol::JobState::Completed
+            ),
+            "unexpected state after cancel: {:?}",
+            cancelled.state
+        );
 
         drop(client);
         fs::remove_dir_all(root).unwrap();
