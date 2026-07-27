@@ -1,0 +1,71 @@
+name: Bug report
+description: Something in Flence behaves incorrectly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not report security vulnerabilities here. Use the Security tab
+        instead — see [SECURITY.md](../blob/main/SECURITY.md).
+
+        If the bug involves a specific sample binary, describe its behavior
+        rather than attaching it.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. cargo run -p flence-cli -- project create demo
+        2. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - flence-cli
+        - flence-tui
+        - flence-service (flenced)
+        - flence-worker / static analyzers
+        - flence-sandbox / runtime-trace (Docker)
+        - flence-sandbox / runtime-windows (Hyper-V)
+        - flence-store
+        - Python agent
+        - Docs
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "0.1.0, or the commit SHA"
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      placeholder: "Windows 11 24H2 / Ubuntu 24.04 / macOS 15"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      description: Error messages or command output. Formatted automatically.
+      render: text

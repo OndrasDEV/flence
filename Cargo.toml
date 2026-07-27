@@ -1,0 +1,39 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/flence-cli",
+    "crates/flence-engine",
+    "crates/flence-model",
+    "crates/flence-python-agent",
+    "crates/flence-protocol",
+    "crates/flence-sandbox",
+    "crates/flence-service",
+    "crates/flence-store",
+    "crates/flence-tui",
+    "crates/flence-worker",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.94"
+repository = "https://github.com/OndrasDEV/flence"
+homepage = "https://github.com/OndrasDEV/flence"
+readme = "README.md"
+keywords = ["reverse-engineering", "binary-analysis", "disassembler", "sandbox"]
+categories = ["development-tools", "command-line-utilities"]
+# Not yet released on crates.io; guards against an accidental publish.
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+uuid = { version = "1.17", features = ["v4"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"

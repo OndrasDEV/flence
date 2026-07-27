@@ -1,0 +1,12 @@
+{
+  "schema": "flence.hyperv.image.v1",
+  "name": "flence-windows-runtime:1",
+  "generation": 2,
+  "guest_os": "windows",
+  "guest_architecture": "x86_64",
+  "windows_build": "26100",
+  "base_vhdx_sha256": "REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS",
+  "guest_protocol": 1,
+  "runner_version": "1",
+  "guest_runner_sha256": "REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS"
+}

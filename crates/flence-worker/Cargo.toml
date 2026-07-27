@@ -1,0 +1,27 @@
+[package]
+name = "flence-worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+description = "Isolated static-analysis worker process for Flence"
+
+[dependencies]
+flence-protocol = { path = "../flence-protocol" }
+flence-model = { path = "../flence-model" }
+sha2.workspace = true
+object = { version = "0.39", features = ["read"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+flence-service = { path = "../flence-service" }
+uuid.workspace = true
+
+[lints]
+workspace = true

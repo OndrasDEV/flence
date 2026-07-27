@@ -1,0 +1,21 @@
+# Normalize to LF in the repository; check out native by default.
+* text=auto
+
+# Must be LF regardless of platform: CRLF here breaks the shebang inside the
+# Linux runtime container.
+*.sh text eol=lf
+containers/runtime/Dockerfile text eol=lf
+containers/runtime/entrypoint.sh text eol=lf
+
+# PowerShell is checked out CRLF for Windows hosts.
+*.ps1 text eol=crlf
+
+# Rust, Python, and docs follow the platform on checkout.
+*.rs text
+*.py text
+*.toml text
+*.md text
+*.json text
+*.yml text
+
+Cargo.lock text linguist-generated=true

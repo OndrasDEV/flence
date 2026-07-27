@@ -1,0 +1,25 @@
+[package]
+name = "flence-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+description = "Scriptable command-line client for the Flence reverse-engineering suite"
+
+[[bin]]
+name = "flence"
+path = "src/main.rs"
+
+[dependencies]
+flence-protocol = { path = "../flence-protocol" }
+flence-python-agent = { path = "../flence-python-agent" }
+flence-service = { path = "../flence-service" }
+
+[lints]
+workspace = true

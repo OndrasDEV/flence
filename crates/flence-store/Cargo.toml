@@ -1,0 +1,22 @@
+[package]
+name = "flence-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+description = "Durable local project storage for Flence"
+
+[dependencies]
+flence-model = { path = "../flence-model" }
+rusqlite = { version = "0.37", features = ["bundled"] }
+sha2.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

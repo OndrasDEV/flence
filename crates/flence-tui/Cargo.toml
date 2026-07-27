@@ -1,0 +1,22 @@
+[package]
+name = "flence-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+description = "Interactive terminal client for the Flence reverse-engineering suite"
+
+[dependencies]
+flence-protocol = { path = "../flence-protocol" }
+flence-service = { path = "../flence-service" }
+ratatui = { version = "=0.30.2", features = ["crossterm"] }
+tui-input = "0.15"
+
+[lints]
+workspace = true

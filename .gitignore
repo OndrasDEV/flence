@@ -1,0 +1,53 @@
+# Rust build output
+/target/
+**/*.rs.bk
+*.pdb
+
+# Flence project data: local databases and immutable artifact blobs
+**/.flence/
+*.flence-tmp
+
+# Local analysis working directories
+/my-project/
+/reverse_analysis/
+
+# Internal design and planning records
+/docs/superpowers/
+
+# Analysis samples and stray binaries must never be committed. Build output
+# already lives under target/; these extensions are here to catch imported
+# samples and vendored tooling dropped into the tree.
+*.exe
+*.dll
+*.so
+*.so.*
+*.dylib
+*.sys
+*.bin
+*.elf
+*.vhdx
+*.iso
+
+# Host-specific Hyper-V image hashes (only image-manifest.example.json ships)
+/virtualization/hyperv/image-manifest.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+/python/build/
+/python/dist/
+.venv/
+venv/
+
+# Agent and editor scratch
+/.agents/
+/.codex/
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

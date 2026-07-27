@@ -1,0 +1,30 @@
+[package]
+name = "flence-service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish.workspace = true
+description = "Project authority and protocol dispatcher for Flence (flenced)"
+
+[[bin]]
+name = "flenced"
+path = "src/main.rs"
+
+[dependencies]
+flence-engine = { path = "../flence-engine" }
+flence-protocol = { path = "../flence-protocol" }
+flence-model = { path = "../flence-model" }
+flence-sandbox = { path = "../flence-sandbox" }
+serde_json.workspace = true
+
+[dev-dependencies]
+uuid.workspace = true
+
+[lints]
+workspace = true

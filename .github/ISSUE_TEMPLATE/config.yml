@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/OndrasDEV/flence/security/advisories/new
+    about: Report privately through GitHub. Please do not open a public issue.
+  - name: Hyper-V runtime setup
+    url: https://github.com/OndrasDEV/flence/blob/main/docs/hyperv-runtime.md
+    about: Provisioning the Windows template is a manual step; the guide covers it.
